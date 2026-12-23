@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie · Food by chat</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<body><header><nav><strong><i>✦</i> twiggy<span>genie</span></strong><button id="location">◎ Bengaluru</button><div class="spacer"></div><button id="orders">Orders</button><button id="account">Sign in</button><button id="basket">Bag · 0</button></nav></header>
+<main><section><div class="hero"><div><small>✦ &nbsp; YOUR FOOD ASSISTANT</small><h1>What are you<br>craving today?</h1><p>Tell me your budget, diet or mood.</p></div><img src="/bowl.svg" alt="Illustrated bowl of rice, greens and paneer"></div>
+<div id="choices"><button>Spicy veg under ₹300</button><button>Something light</button><button>Dessert under ₹200</button><button>My usual</button></div>
+<div id="feed" aria-live="polite"></div>
+<div id="compose"><form id="prompt"><button type="button" id="mic" title="Speak your order" aria-label="Voice input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0014 0M12 17v5M8 22h8"/></svg></button><input id="msg" placeholder="Try “Kuch teekha under ₹250”" required maxlength="600" autocomplete="off" aria-label="Message Genie"><button id="send" aria-label="Send">↑</button></form><footer>Simulated orders · No payment or real delivery</footer></div>
+<div class="line"><h2>Explore nearby</h2><select id="sort" aria-label="Sort restaurants"><option>Top rated</option><option>Fastest</option><option>Lowest price</option></select></div>
+<div id="filters"><input id="query" placeholder="Search dishes or restaurants" aria-label="Search restaurants"><select id="cuisine" aria-label="Cuisine"><option value="">All cuisines</option></select><button id="reset">Clear</button></div><div id="grid"></div></section>
+<aside><div id="cart"></div><div id="tracking"></div><div id="prefs"></div><a class="sub" href="/evaluation">View evaluation report ↗</a></aside></main>
+<dialog id="modal"><button id="close" aria-label="Close">×</button><div id="content"></div></dialog>
+<div id="notice" role="status" hidden></div></body></html>

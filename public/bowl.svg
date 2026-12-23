@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 310">
+<defs>
+<radialGradient id="rice"><stop stop-color="#fffbdc"/><stop offset="1" stop-color="#f2bd67"/></radialGradient>
+<pattern id="grain" width="22" height="20" patternUnits="userSpaceOnUse"><path d="M2 9l6 -4m6 8 5 4" stroke="#fff9d9" stroke-width="3.4" stroke-linecap="round"/></pattern>
+<g id="cube"><rect width="46" height="44" rx="9" fill="#983121"/><rect y="-5" width="44" height="40" rx="8" fill="#ed6a26"/><rect x="5" width="34" height="29" rx="6" fill="#ffa239"/><path d="M9 8h21M9 19h21" stroke="#bd421d" stroke-width="4" stroke-linecap="round"/><circle cx="19" cy="4" r="3" fill="#fff0a6"/></g>
+<g id="leaf"><path d="M0 0Q-25 -40 26 -56Q40 -8 0 0" fill="#57a753"/><path d="M0 0L18 -42" stroke="#1b6443" stroke-width="3"/></g>
+<g id="cuke"><circle r="25" fill="#367b42"/><circle r="21" fill="#cbe87a"/><path d="M-7 -9l3 6M6 -8l-2 5M-1 7l1 5" stroke="#8bbb4e" stroke-width="5" stroke-linecap="round"/></g>
+</defs>
+<path d="M30 92q18 0 18 -23 0 23 18 23-18 0-18 24 0-24-18-24M331 44q12 0 12-18 0 18 12 18-12 0-12 18 0-18-12-18" fill="#ffd478"/>
+<g transform="translate(204 163) rotate(-15)"><circle cy="13" r="140" fill="#85291f" opacity=".35"/><circle r="139" fill="#fff6cf"/><circle r="126" fill="#1a5748"/><circle r="118" fill="url(#rice)"/><circle r="114" fill="url(#grain)"/>
+<path d="M-105 -28Q-92 -92 -24 -106L8 -33L-69 21Z" fill="#235c37"/>
+<use href="#leaf" transform="translate(-59 -24) rotate(-84)"/><use href="#leaf" transform="translate(-63 -28) rotate(-34)"/><use href="#leaf" transform="translate(-34 -41) rotate(-12)"/>
+<use href="#cuke" x="-88" y="8"/><use href="#cuke" x="-74" y="39"/><use href="#cuke" x="-53" y="66"/>
+<g fill="#d84229" stroke="#ff7553" stroke-width="6"><circle cx="20" cy="-82" r="20"/><circle cx="55" cy="-65" r="16"/><circle cx="78" cy="-35" r="18"/></g>
+<use href="#cube" transform="translate(-36 -34) rotate(-13)"/><use href="#cube" transform="translate(24 -42) rotate(16)"/><use href="#cube" transform="translate(48 4) rotate(-9)"/><use href="#cube" transform="translate(-49 8) rotate(17)"/><use href="#cube" transform="translate(-9 23) rotate(-14)"/><use href="#cube" transform="translate(11 57) rotate(16)"/>
+<g fill="none" stroke="#ffdbeb" stroke-width="5"><circle r="26" cx="45" cy="42"/><circle r="20" cx="63" cy="54"/></g>
+<use href="#leaf" transform="translate(6 9) rotate(35) scale(.65)"/><use href="#leaf" transform="translate(7 9) rotate(-65) scale(.6)"/></g>
+<use href="#leaf" transform="translate(37 253) rotate(-47) scale(.7)"/><use href="#leaf" transform="translate(364 122) rotate(14) scale(.7)"/></svg>
