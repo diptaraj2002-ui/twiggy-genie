@@ -1,0 +1,1 @@
+{"name":"twiggy-genie","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node server.js","seed":"node seed.js","test":"node --test tests/flow.js tests/requirements.js tests/dialogue.js","eval":"node tests/eval.js","browser":"node tests/browser.cjs","smoke":"node tests/smoke.js","client":"node tests/client.js"}}
