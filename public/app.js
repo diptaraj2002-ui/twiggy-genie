@@ -63,6 +63,8 @@ function orderCard(o){
  return '<div class="card"><small>ORDER · '+o.order_id.slice(0,8)+'</small><h3>'+o.status.replaceAll('_',' ')+' · '+money(o.total)+'</h3><p>'+esc(o.items.map(d=>d.quantity+' × '+d.name).join(', '))+'</p><p class="sub">'+esc(o.city)+' · '+new Date(o.created).toLocaleTimeString()+'</p>'+(i>=0?'<progress max="5" value="'+(i+1)+'"></progress>':'')+(i>=0&&i<2?button('Cancel order','cancel',o.order_id):'')+'</div>'
 }
 function paint(){
+ $('group').textContent=s.sharing?'Manage group':'Group order'
+ $('meal').textContent=mealPeriod()[0]+' picks'
  const {profile:p,cart:c,orders}=s,n=c.items.reduce((a,d)=>a+d.quantity,0)
  $('account').textContent=s.login?'Account':'Sign in'
  $('location').textContent='◎ '+p.city+' ▾'
@@ -110,20 +112,50 @@ async function ask(text){
   if(out.options.length)$('feed').insertAdjacentHTML('beforeend','<div class="picks">'+out.options.map(d=>dish(d,out.quantity)).join('')+'</div>')
   if(out.options.length)$('feed').insertAdjacentHTML('beforeend','<div class="refine">'+['Show more','Cheapest','Fastest','Highest rated'].map(text=>button(text,'refine',text)).join('')+'</div>')
   if(['preview','extra'].includes(out.kind))$('feed').insertAdjacentHTML('beforeend','<div class="line">'+button('No, go back','no')+button(out.kind==='extra'?'Confirm again':'Yes, place order','yes','','primary')+'</div>')
-  if(speaking&&window.speechSynthesis){const voice=speechSynthesis.getVoices().find(v=>v.localService&&v.lang.startsWith('en'));if(voice){const speech=new SpeechSynthesisUtterance(out.message);speech.voice=voice;speechSynthesis.speak(speech)}}
-  speaking=false
+  if(speaking)readReply(out.message+' '+out.options.slice(0,3).map(d=>d.name+', '+d.price+' rupees').join('. '))
   await refresh();bottom();$('compose').scrollIntoView({block:'nearest'})
  }catch(e){el.textContent=e.message}finally{busy=false;$('send').disabled=false}
 }
 $('prompt').onsubmit=e=>{e.preventDefault();ask($('msg').value)}
 $('choices').onclick=e=>{if(e.target.tagName==='BUTTON')ask(e.target.textContent)}
+function readReply(text){
+ const synth=window.speechSynthesis
+ if(!synth)return notify('Read aloud is unavailable on this browser.')
+ const voices=synth.getVoices().filter(v=>v.localService&&v.lang.startsWith('en'))
+ if(!voices.length)return notify('Install a local English voice to hear replies.')
+ synth.cancel()
+ const speech=new SpeechSynthesisUtterance(text)
+ speech.voice=voices.find(v=>v.lang==='en-IN')||voices[0]
+ synth.speak(speech)
+}
+function toggleReading(on){
+ speaking=on
+ $('read').textContent=on?'Mute replies':'Read aloud'
+ $('read').setAttribute('aria-pressed',String(on))
+ if(!on)window.speechSynthesis?.cancel()
+}
 $('mic').onclick=()=>{
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
- if(!Speech)return notify('Voice input unavailable in this browser.')
- const rec=new Speech();rec.lang='en-IN';if(!('processLocally' in rec))return notify('Offline voice input unavailable. Type instead.');rec.processLocally=true
- rec.onresult=e=>{speaking=true;$('msg').value=e.results[0][0].transcript;$('msg').focus()}
- rec.onerror=()=>notify('Voice unavailable. Type your order instead.')
- rec.start();notify('Listening… Review the transcript before sending.')
+ if(!Speech)return notify('Voice input unavailable. Use keyboard dictation or type instead.')
+ if(busy)return
+ modal('<h2>Speak your order</h2><p>Your browser may process audio online. Only speak food preferences. Review the text before sending it to Genie.</p><button class="primary wide" id="record">Start listening</button>')
+ $('record').onclick=()=>{
+  close()
+  window.speechSynthesis?.cancel()
+  const rec=new Speech()
+  rec.lang='en-IN'
+  const done=()=>{$('mic').disabled=false;$('voiceStatus').textContent=''}
+  rec.onresult=e=>{
+   $('msg').value=e.results[0][0].transcript.slice(0,600)
+   $('msg').focus()
+   toggleReading(true)
+   notify('Review your words, then press Send.')
+  }
+  rec.onerror=e=>{done();notify(e.error==='not-allowed'?'Allow microphone access or type your request.':'Could not hear you. Try again or type your request.')}
+  rec.onend=done
+  try{$('mic').disabled=true;$('voiceStatus').textContent='Listening...';rec.start()}
+  catch{done();notify('Microphone unavailable. Type your order instead.')}
+ }
 }
 function preferences(){
  const p=s.profile
@@ -181,12 +213,17 @@ async function init(){
  if(config.model)document.querySelector('footer').textContent='Simulated orders · Requests can go to Gemini. Use fictional details only.'
  if(!token||(await fetch('/api/state',{headers:{Authorization:'Bearer '+token}})).status===401)token=localStorage.twiggy=(await api('eval/token',{})).token
  await setup()
+ if(invite)await joinBag()
 }
  async function tick(){
-  if(!s.orders.some(o=>stages.slice(0,4).includes(o.status)))return
-  const prev=s.orders
+  if(!s)return
+  const prev=s.orders, oldCart=JSON.stringify(s.cart)
   try{
    await refresh()
+   if(oldCart!==JSON.stringify(s.cart)&&!s.preview){
+    document.querySelectorAll('[data-act=yes]').forEach(b=>b.disabled=true)
+    if(s.sharing)notify('Group bag updated. Review your bag before ordering.')
+   }
    for(const o of s.orders)if(prev.some(x=>x.order_id===o.order_id&&o.status!==x.status)){bubble('Order '+o.order_id.slice(0,8)+' · '+o.status.replaceAll('_',' '));bottom()}
   }catch{}
  }
@@ -199,5 +236,74 @@ async function init(){
   }catch{}
   if(!signal.aborted)setTimeout(()=>listen(signal),5000)
  }
+const invite=/^#group=([a-f0-9]{64})$/.exec(location.hash)?.[1]
+$('choices').insertAdjacentHTML('beforebegin','<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;font-size:13px"><button id="meal">Meal picks</button><button id="group">Group order</button><button id="read" aria-pressed="false">Read aloud</button>'+(invite?'<button id="join">Open shared bag</button>':'')+'<span id="voiceStatus" role="status"></span></div>')
+window.speechSynthesis?.getVoices()
+$('read').onclick=()=>{
+ toggleReading(!speaking)
+ if(speaking)readReply([...document.querySelectorAll('#feed .bubble:not(.mine)')].at(-1)?.textContent||'Genie will read replies aloud.')
+}
+function mealPeriod(hour=Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'Asia/Kolkata'}).format(new Date()))){
+ if(hour>=5&&hour<11)return ['Breakfast',/dosa|idli|poha|paratha|upma|sandwich|vada/i]
+ if(hour>=11&&hour<16)return ['Lunch',/thali|rice|biryani|dal|bowl|rajma/i]
+ if(hour>=16&&hour<19)return ['Snack',/chaat|roll|momo|samosa|sandwich|pav|tikki/i]
+ if(hour>=19&&hour<23)return ['Dinner',/paneer|curry|roti|biryani|noodle|dal|pizza/i]
+ return ['Late-night',/soup|salad|wrap|dosa|sandwich|roll/i]
+}
+$('meal').onclick=()=>{
+ const [meal,match]=mealPeriod()
+ const remaining=s.profile.budget-s.cart.total
+ const all=restaurants.flatMap(r=>r.dishes).filter(d=>d.price<=remaining)
+ all.sort((a,b)=>Number(match.test(b.name))-Number(match.test(a.name))||b.rating-a.rating||a.eta-b.eta)
+ const unique=[...new Map(all.map(d=>[d.name,d.name])).keys()].slice(0,4)
+ modal('<h2>'+meal+' picks</h2><p class="sub">India time &middot; '+esc(s.profile.city)+' &middot; '+money(Math.max(0,remaining))+' left in your budget</p>'+(unique.length?unique.map(name=>dish(all.find(d=>d.name===name))).join(''):'No dishes fit the remaining budget. Try adjusting your bag or preferences.'))
+}
+const group=(action,more={})=>api('group',{action,code:invite,...more})
+$('group').onclick=()=>{
+ modal('<h2>Group order</h2><p>Anyone with the link can see your city and bag and add dishes for 30 minutes. Only you can check out. Share with trusted friends.</p><button id="share" class="primary wide">'+(s.sharing?'Replace invite link':'Create invite link')+'</button><div id="linkBox"></div><button id="revoke" class="wide" '+(s.sharing?'':'hidden')+'>Stop sharing</button>')
+ $('share').onclick=async()=>{
+  try{
+   const {code}=await group('open')
+   $('linkBox').innerHTML='<label>Invite link<input id="invite" readonly></label><button id="copy" class="wide">Copy link</button>'
+   $('invite').value=location.origin+'/#group='+code
+   $('copy').onclick=async()=>{
+    $('invite').select()
+    try{await navigator.clipboard.writeText($('invite').value);$('copy').textContent='Copied'}catch{notify('Select the link and copy it manually.')}
+   }
+   $('revoke').hidden=false;$('share').textContent='Replace invite link'
+   await refresh()
+  }catch(e){notify(e.message)}
+ }
+ $('revoke').onclick=async()=>{try{await group('close');close();await refresh();notify('Group link closed.')}catch(e){notify(e.message)}}
+}
+if(invite)$('join').onclick=joinBag
+async function joinBag(){
+ modal('<h2>Shared bag</h2><p id="shared">Opening invite...</p><div id="sharedMenu"></div>')
+ const panel=$('shared'),menu=$('sharedMenu')
+ function render(cart){
+  panel.textContent=cart.city+' | '+(cart.items.map(d=>d.quantity+' x '+d.name).join(', ')||'Empty bag')+' | '+money(cart.total)
+ }
+ try{
+  const cart=await group('menu')
+  if(!panel.isConnected)return
+  render(cart)
+  menu.innerHTML='<p class="sub">Only the host can order. Your saved diet is '+esc(s.profile.diet)+'. Check allergens before adding.</p><button id="editGuest">My preferences</button> <button id="sync">Refresh bag</button><label>Find a dish<input id="findDish" type="search"></label><div id="sharedList"></div>'
+  $('editGuest').onclick=preferences
+  $('sync').onclick=async()=>{try{render(await group('read'))}catch(e){notify(e.message)}}
+  const list=$('sharedList')
+  function filter(){
+   const q=$('findDish').value.trim().toLowerCase().replaceAll('biriyani','biryani')
+   list.innerHTML=cart.dishes.filter(d=>(d.name+' '+d.restaurant).toLowerCase().includes(q)).map(d=>'<div class="card"><b>'+esc(d.name)+' &middot; '+money(d.price)+'</b><p class="sub">'+esc(d.restaurant)+' &middot; '+esc(d.allergens.join(', ')||'No listed allergens')+'</p><button data-group="'+esc(d.id)+'">Add to shared bag</button></div>').join('')||'No matching dishes for these preferences.'
+  }
+  $('findDish').oninput=filter;filter()
+  list.onclick=async e=>{
+   const btn=e.target
+   if(!btn.dataset.group)return
+   btn.disabled=true
+   try{render(await group('add',{dish_id:btn.dataset.group}));btn.textContent='Added! Add another'}
+   catch(err){notify(err.message)}finally{btn.disabled=false}
+  }
+ }catch(e){panel.textContent=e.message}
+}
 init().catch(e=>notify(e.message))
 
