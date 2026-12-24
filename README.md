@@ -73,7 +73,14 @@ The remote SDK client exercised all eight tools, including preview, placement, t
 
 - Working locally: account creation, login, city and profile settings, filtered discovery, menus, bag controls, chat, tool trace, checkout, simulated tracking, cancellation, order history, preference reuse, MCP, evaluation and reports.
 - The local agent uses a small TF-IDF intent model, food vocabulary, conversation state and explicitly programmed actions. It understands some Hinglish and English phrasing. It is not a general conversational LLM. Try “kuch teekha 300 ke andar”. Complex requests may need rephrasing. In a multi-item bag, name the dish to swap. Genie asks for clarification if the target is ambiguous.
-- Browser speech requires a local recognition engine and an installed voice. The microphone path was not tested. The app does not switch to cloud speech. No weather or group ordering.
+### Bonus features
+
+- Voice ordering: press the microphone, review the browser processing notice, then start listening. Check the transcript and press Send. The browser may use online speech recognition. Read aloud uses installed local English voices. Voice support depends on browser, microphone permissions and available voices. Typed input always works.
+- Group order: create a 30-minute link and share it privately. Friends can view the city and bag, set preferences and add one eligible dish per click. Set preferences before adding. The server checks both profiles for each addition. Guests cannot place the host's order. Edits invalidate old previews. A replacement link, revocation, host logout, host profile edits, checkout or a server restart ends the invite. Guests can refresh the bag and host updates arrive over SSE.
+- Meal picks: breakfast, lunch, snacks, dinner and late-night suggestions use India time, available menu items and remaining profile budget. If meal-specific matches run out, other eligible dishes fill the list. No weather service.
+- Run node --test bonus.test.js for shared-cart checks. Run node bonus.browser.cjs with Playwright and Chrome for two-browser checks and simulated speech events. These do not verify physical microphone or speaker quality.
+
+Codex implemented and tested the bonus features with AI assistance.
 - The hosted app enables gemini-3.1-flash-lite. The Windows launcher keeps Gemini disabled. On timeout, missing quota or provider failure, local parsing continues. Only when explicitly enabled with ENABLE_GEMINI=1 and a server-side GEMINI_API_KEY does the text of a chat request leave the device for translation. The model cannot directly commit an order. Never commit credentials. The example environment file documents names and contains no secret values.
 - This is a simulation. Use made-up profile details. No real payments or deliveries. The demo uses temporary SQLite storage on free hosting.
 

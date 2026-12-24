@@ -16,6 +16,19 @@ const sql=q=>db.prepare(q)
 const token=()=>randomBytes(32).toString('hex')
 const hash=t=>createHash('sha256').update(t).digest('hex')
 const derive=promisify(scrypt)
+// Only invitation digests are retained. Links grant read/add access only.
+const groups=new Map()
+function endGroup(uid){
+ for(const [key,g] of groups)if(g.uid===uid)groups.delete(key)
+}
+function activeGroup(uid){
+ return [...groups.values()].some(g=>g.uid===uid&&g.until>Date.now())
+}
+setInterval(()=>{for(const [k,g] of groups)if(g.until<=Date.now())groups.delete(k)},60000).unref()
+function sharedCart(host){
+ const {items,total}=view(host)
+ return {city:host.profile.city,total,items:items.map(({name,quantity,price})=>({name,quantity,price}))}
+}
 const limits=new Map()
 setInterval(()=>{limits.clear();sql('DELETE FROM sessions WHERE expires<?').run(Date.now())},60000).unref()
 const assets={'/evaluation':['report.html','text/html'],'/report.js':['report.js','text/javascript'],'/results.json':['results.json','application/json'],'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/bowl.svg':['bowl.svg','image/svg+xml']}
@@ -79,14 +92,14 @@ export const server=http.createServer(async(req,res)=>{
     const user=lookup()
     if(!user)return res.end()
     const items=JSON.parse(user.state).orders.map(status).map(o=>[o.order_id,o.status])
-    const data=JSON.stringify(items)
+    const data=JSON.stringify({items,cart:JSON.parse(user.state).cart,sharing:activeGroup(user.id)})
     if(last!==data){res.write('data: '+data+'\\n\\n');last=data}
    }
    const interval=setInterval(push,1500)
    res.on('close',()=>clearInterval(interval))
    push();return
   }
-  if(path==='/api/logout'){sql('DELETE FROM sessions WHERE hash=?').run(key);return send({ok:true})}
+  if(path==='/api/logout'){endGroup(lookup().id);sql('DELETE FROM sessions WHERE hash=?').run(key);return send({ok:true})}
   let translation=''
   if(path==='/api/chat'){
    check(method==='POST'&&typeof b.text==='string'&&b.text.trim()&&b.text.length<=600,'Enter a request of 1–600 characters.')
@@ -95,12 +108,40 @@ export const server=http.createServer(async(req,res)=>{
   // No awaits between reading and writing the user's aggregate in this single-process service.
   const row=lookup();check(row,'Session expired')
   const s=JSON.parse(row.state)
-  const snapshot=()=>({profile:s.profile,biryaniCities:biryaniCities(s.profile),cart:view(s),orders:s.orders.map(status),login:row.login,preview:!!s.preview&&s.preview.expires>Date.now(),history:s.history||[]})
+  if(path==='/api/group'&&method==='POST'){
+   if(b.action==='open'){
+    endGroup(row.id)
+    const code=token(),until=Date.now()+1800000
+    groups.set(hash(code),{uid:row.id,until})
+    return send({code,until})
+   }
+   if(b.action==='close'){endGroup(row.id);return send({ok:true})}
+   check(typeof b.code==='string','Invite required')
+   const group=groups.get(hash(b.code))
+   check(group&&group.until>Date.now(),'Group link expired or closed.')
+   const host=JSON.parse(sql('SELECT state FROM users WHERE id=?').get(group.uid).state)
+   const cart=sharedCart(host)
+   if(b.action==='read')return send(cart)
+   // Shared options use the city centre, never the host's coordinates.
+   const guest={...s.profile,city:cart.city,lat:cities[cart.city][0],lng:cities[cart.city][1]}
+   if(b.action==='menu'){
+    const allowed=new Set(call(host,'search_restaurants',{}).restaurants.flatMap(r=>r.dishes.map(d=>d.id)))
+    const dishes=call({...s,profile:guest},'search_restaurants',{}).restaurants.flatMap(r=>r.dishes).filter(d=>allowed.has(d.id))
+    return send({...cart,dishes})
+   }
+   check(b.action==='add','Unsupported group action')
+   const args={dish_id:b.dish_id,quantity:1,mode:'add'}
+   call({...s,cart:[],profile:guest},'add_to_cart',args)
+   call(host,'add_to_cart',args)
+   sql('UPDATE users SET state=? WHERE id=?').run(JSON.stringify(host),group.uid)
+   return send(sharedCart(host))
+  }
+  const snapshot=()=>({sharing:activeGroup(row.id),profile:s.profile,biryaniCities:biryaniCities(s.profile),cart:view(s),orders:s.orders.map(status),login:row.login,preview:!!s.preview&&s.preview.expires>Date.now(),history:s.history||[]})
   let out
   if(path==='/mcp')out=rpc(s,b)
   else if(path==='/api/state')return send(snapshot())
   else if(path==='/api/profile'&&method==='POST'){
-   s.profile=profile(b);s.preview=null;s.pending=null;s.context={};s.cart=[];s.history=[]
+   s.profile=profile(b);endGroup(row.id);s.preview=null;s.pending=null;s.context={};s.cart=[];s.history=[]
    out=snapshot()
   }else if(path==='/api/chat'){
    out=chat(s,b.text,translation)
@@ -116,6 +157,7 @@ export const server=http.createServer(async(req,res)=>{
    check(method==='POST'||['search_restaurants','view_cart'].includes(routes[path]),'POST required')
    out=call(s,routes[path],args)
   }else return send({error:'Route not found'},404)
+  if(s.orders[0]?.order_id!==JSON.parse(row.state).orders[0]?.order_id)endGroup(row.id)
   if(JSON.stringify(s)!==row.state)sql('UPDATE users SET state=? WHERE id=?').run(JSON.stringify(s),row.id)
   if(out===null)return send(null,202)
   if(path==='/api/chat'&&req.headers.accept==='application/x-ndjson'){
