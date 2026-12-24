@@ -3,6 +3,28 @@ import assert from 'node:assert/strict'
 import {user,stop} from './harness.js'
 import {interpret} from '../agent.js'
 after(stop)
+test('allergy acknowledgement carries through to the next search',async()=>{
+ const u=await user()
+ assert.match((await u.chat('I am allergic to peanuts')).message,/exclude.*peanut/)
+ const r=await u.chat('dessert under 300')
+ assert.ok(r.options.length&&r.options.every(d=>!d.allergens.includes('peanut')))
+})
+test('cheaper dosa does not silently switch to a different food',async()=>{
+ const u=await user()
+ const first=await u.chat('Show me dosa')
+ const r=await u.chat('Show me cheaper options')
+ if(r.options.length)assert.ok(r.options.every(d=>/dosa/i.test(d.name)&&d.price<first.options[0].price))
+ else assert.match(r.message,/No cheaper dosa/)
+})
+test('biriyani respects city availability and finds real biryani dishes',async()=>{
+ const u=await user({city:'Bengaluru',diet:'veg'})
+ assert.match((await u.chat('biriyani')).message,/No biryani.*Bengaluru.*Hyderabad/)
+ const h=await user({city:'Hyderabad',diet:'veg'})
+ const result=await h.chat('Biriyani')
+ assert.ok(result.options.length>0)
+ assert.ok(result.options.every(d=>/biryani/i.test(d.name)&&d.veg_type==='veg'))
+ assert.deepEqual((await h.api('restaurants?dish_only=true&query=biriyani')).restaurants.map(r=>r.id),(await h.api('restaurants?dish_only=true&query=biryani')).restaurants.map(r=>r.id))
+})
 test('more suggestions exclude earlier dishes and respect the budget and spice',async()=>{
  const u=await user()
  const a=await u.chat('kuch teekha 300 ke andar')
