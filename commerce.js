@@ -56,12 +56,18 @@ function item(d,p){
  const r=restaurants.get(d.restaurant_id)
  return {...d,restaurant:r.name,cuisine:r.cuisine,eta:eta(d,p)}
 }
+export function foodText(text){
+ return text.toLowerCase().trim().replace(/\s+/g,' ').replace(/\b(?:biriyani|biryani|biriani|briyani)s?\b/g,'biryani')
+}
+export function biryaniCities(p){
+ return Object.keys(cities).filter(city=>search({...p,city},{query:'biryani',dish_only:true}).length)
+}
 export function search(p,a={}){
- const out=[],words=(a.query||'').toLowerCase().split(/\s+/)
+ const out=[],words=foodText(a.query||'').split(/\s+/)
  const prefs={...p,allergens:normalize([...p.allergens,...(a.exclude_allergens||[])])}
  for(const r of places){
   if(!r.is_open||r.city!==p.city||r.rating<(a.min_rating||0)||a.restaurant_id&&a.restaurant_id!==r.id)continue
-  if(a.cuisine&&!r.cuisine.toLowerCase().includes(a.cuisine.toLowerCase()))continue
+  if(a.cuisine&&!r.cuisine.toLowerCase().includes(foodText(a.cuisine)))continue
   const matches=[]
   for(const d of byRestaurant.get(r.id)){
    if(a.non_veg&&d.veg_type!=='nonveg'||!safe(d,prefs)||a.diet&&!safe(d,{...prefs,diet:a.diet})||a.veg&&d.veg_type!=='veg')continue

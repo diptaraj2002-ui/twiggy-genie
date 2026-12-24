@@ -1,4 +1,4 @@
-import {menu,places,allergens,check} from './commerce.js'
+import {menu,places,allergens,check,foodText,biryaniCities} from './commerce.js'
 import {rpc} from './mcp.js'
 import {predict} from './intent.js'
 import {normalizeRequest,followUp} from './dialogue.js'
@@ -50,7 +50,7 @@ export async function interpret(text){
  }catch{return ''}
 }
 export function chat(s,text,translation=''){
- const t=normalizeRequest(text)
+ const t=normalizeRequest(foodText(text))
  let trace=[],ctx=s.context
  function use(name,args={}){
   const {result}=rpc(s,{id:trace.length+1,jsonrpc:'2.0',method:'tools/call',params:{name,arguments:args}})
@@ -88,6 +88,10 @@ export function chat(s,text,translation=''){
    return say('clarify','I kept your bag and dietary restrictions. What should I look for next?')
   }
   if(stated.exclude_allergens)ctx.exclude=[...new Set([...(ctx.exclude||[]),...stated.exclude_allergens])]
+  if(stated.exclude_allergens&&/^(?:i(?: am|'m) )?allergic to |^i have (?:a |an )?/.test(t)&&!stated.query&&!stated.cuisine&&!/\b(order|add|recommend|show|find|want)\b/.test(t)){
+   s.preview=null;s.pending=null
+   return say('clarify','I’ll exclude dishes listing '+ctx.exclude.join(', ').replaceAll('_',' ')+' from suggestions in this chat. Check with the restaurant about cross-contact. What would you like?')
+  }
   if(stated.diet)ctx.diet=stated.diet
   if(stated.max_price!==undefined)ctx.budget=stated.max_price
   if(/\b(?:do not|don't|dont|never|don’t)\b.*\b(?:cancel|order|remove|add|place|buy)\b/.test(t)){
@@ -202,8 +206,16 @@ export function chat(s,text,translation=''){
   let reason=''
   if(/from .+\d/.test(t)&&!a.restaurant_id){reason='I couldn’t find that restaurant. ';rows=[]}
   if(!rows.length){
+   if(follow.cheaper&&ctx.firstPrice&&(a.query||a.cuisine||a.restaurant_id)){
+    ctx.options=[]
+    return say('clarify','No cheaper '+(a.query||a.cuisine||'restaurant')+' options match below ₹'+ctx.firstPrice+'. Would you like to try a different dish?')
+   }
    const {query,cuisine,restaurant_id,non_veg,...constraints}=a
    rows=find(constraints)
+   if(!reason&&a.query==='biryani'&&!a.restaurant_id){
+    const available=biryaniCities(s.profile)
+    if(available.length&&!available.includes(s.profile.city))reason='No biryani matches your profile in '+s.profile.city+'. The demo has biryani for your profile in '+available.join(', ')+'. Change city in preferences to explore it. '
+   }
    reason||='No exact match fits your preferences here. '
   }
   const limit=a.max_price??Math.floor(s.profile.budget/quantity)

@@ -5,7 +5,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import {randomBytes,scrypt,createHash,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
-import {fresh,profile,check,view,status,cities,diets,allergens} from './commerce.js'
+import {fresh,profile,check,view,status,cities,diets,allergens,biryaniCities} from './commerce.js'
 import {call,rpc} from './mcp.js'
 import {chat,interpret} from './agent.js'
 const db=new DatabaseSync(process.env.DB_PATH||'twiggy.db')
@@ -95,7 +95,7 @@ export const server=http.createServer(async(req,res)=>{
   // No awaits between reading and writing the user's aggregate in this single-process service.
   const row=lookup();check(row,'Session expired')
   const s=JSON.parse(row.state)
-  const snapshot=()=>({profile:s.profile,cart:view(s),orders:s.orders.map(status),login:row.login,preview:!!s.preview&&s.preview.expires>Date.now(),history:s.history||[]})
+  const snapshot=()=>({profile:s.profile,biryaniCities:biryaniCities(s.profile),cart:view(s),orders:s.orders.map(status),login:row.login,preview:!!s.preview&&s.preview.expires>Date.now(),history:s.history||[]})
   let out
   if(path==='/mcp')out=rpc(s,b)
   else if(path==='/api/state')return send(snapshot())
@@ -112,7 +112,7 @@ export const server=http.createServer(async(req,res)=>{
    check(!cancel||method==='POST','POST required')
    out=call(s,cancel?'cancel_order':'track_order',{order_id:path.split('/')[3]})
   }else if(Object.hasOwn(routes,path)){
-   const args=method==='GET'?Object.fromEntries([...url.searchParams].map(([k,v])=>[k,/^(min|max)_/.test(k)?Number(v):k==='veg'?v==='true':v])):b
+   const args=method==='GET'?Object.fromEntries([...url.searchParams].map(([k,v])=>[k,/^(min|max)_/.test(k)?Number(v):['veg','non_veg','dish_only'].includes(k)&&/^(true|false)$/.test(v)?v==='true':v])):b
    check(method==='POST'||['search_restaurants','view_cart'].includes(routes[path]),'POST required')
    out=call(s,routes[path],args)
   }else return send({error:'Route not found'},404)
