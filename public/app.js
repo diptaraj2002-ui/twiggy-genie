@@ -33,9 +33,18 @@ function icon(r){
 function dish(d,n=1){
  return '<div class="card"><small>'+esc(d.veg_type.toUpperCase())+' · '+d.eta+' MIN</small><h3>'+esc(d.name)+'</h3><p class="sub">'+esc(d.restaurant)+' · ★ '+d.rating+'<br>Spice '+d.spice_level+'/5 · '+esc(d.allergens.join(', ')||'No listed allergens')+'</p><strong class="price">'+money(n*d.price)+'</strong>'+button('Add '+n+' +','add',d.id+':'+n)+'</div>'
 }
+const searchTerm=()=>$('query').value.toLowerCase().trim().replace(/\s+/g,' ').replace(/\b(?:biriyani|biryani|biriani|briyani)s?\b/g,'biryani')
+function matchingDishes(r,term){
+ return r.dishes.filter(d=>(term.split(' ').includes('biryani')&&!term.includes(r.name.toLowerCase())?d.name:r.name+' '+r.cuisine+' '+d.name).toLowerCase().includes(term))
+}
 function showGrid(){
- const term=$('query').value.trim().toLowerCase()
- const rows=restaurants.map(r=>({...r,dishes:r.dishes.filter(d=>(r.name+' '+r.cuisine+' '+d.name).toLowerCase().includes(term))})).filter(r=>r.dishes.length&&(!$('cuisine').value||r.cuisine===$('cuisine').value))
+ const term=searchTerm()
+ const rows=restaurants.map(r=>({...r,dishes:matchingDishes(r,term)})).filter(r=>r.dishes.length&&(!$('cuisine').value||r.cuisine===$('cuisine').value))
+ if(term==='biryani'&&!rows.length&&!$('cuisine').value){
+  const cities=s.biryaniCities||[]
+  $('grid').innerHTML='<article class="card" style="grid-column:1/-1"><h3>No biryani matches your preferences in '+esc(s.profile.city)+'</h3><p class="sub">'+(cities.length?'Available with your preferences in the demo cities below. Select one to review your settings.':'Try reviewing your delivery preferences.')+'</p>'+cities.map(city=>button(city,'city',city)).join(' ')+button('Edit preferences','profile')+'</article>'
+  return
+ }
  const min=(r,k)=>Math.min(...r.dishes.map(d=>d[k]))
  const k=['','eta','price'][$('sort').selectedIndex]
  if(k)rows.sort((a,b)=>min(a,k)-min(b,k))
@@ -143,14 +152,19 @@ document.addEventListener('click',async e=>{
  if(!act||busy)return
  try{
   if(act==='profile')return preferences()
+  if(act==='city'){
+   preferences()
+   const city=$('profile').elements.city
+   city.value=id;city.onchange()
+   return
+  }
   if(act==='login'||act==='signup')return auth(act==='signup')
   if(act==='logout'){await api('logout',{});localStorage.removeItem('twiggy');return location.reload()}
   if(act==='refine')return ask(id)
   if(['yes','no','preview'].includes(act))return ask(act)
   if(act==='menu'){
    const r=restaurants.find(x=>x.id===id)
-   const term=$('query').value.toLowerCase()
-   return modal('<h2>'+esc(r.name)+'</h2><div class="picks">'+r.dishes.filter(d=>(r.name+' '+r.cuisine+' '+d.name).toLowerCase().includes(term)).map(d=>dish(d)).join('')+'</div>')
+   return modal('<h2>'+esc(r.name)+'</h2><div class="picks">'+matchingDishes(r,searchTerm()).map(d=>dish(d)).join('')+'</div>')
   }
   if(act==='add'||act==='set'){
    const [dish_id,n]=id.split(':')
