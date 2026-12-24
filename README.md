@@ -1,10 +1,16 @@
 # Twiggy Genie
 
-A local food-ordering assistant for the India AI Open AI Engineer (Build) brief. Everything is simulated. No payment, restaurant or rider is contacted.
+A food-ordering assistant for the India AI Open AI Engineer (Build) brief. Everything is simulated. No payment, restaurant or rider is contacted.
 
 ## Hosted demo
 
-For a Node host use Node 24, build command `node seed.js`, start command `node server.js`, HOST=0.0.0.0 and the platform PORT. Health check /health. Use the service origin in place of the loopback address for MCP. Do not use real credentials or rely on demo sessions surviving service restarts. The free deployment defaults to offline language processing.
+[Open Twiggy Genie](https://twiggy-genie-iomx.onrender.com/) · [Recorded local evaluation](https://twiggy-genie-iomx.onrender.com/evaluation) · [Health](https://twiggy-genie-iomx.onrender.com/health)
+
+The public MCP endpoint is `https://twiggy-genie-iomx.onrender.com/mcp`. Set `$base` in the PowerShell example below to `https://twiggy-genie-iomx.onrender.com` to create a temporary test user. Use a Streamable HTTP client with the returned bearer token. Visiting /mcp directly sends a GET and returns 405 by design.
+
+The free instance may need 50 seconds or more to wake. If a session expires or disappears after a restart, clear site data for this demo and reload for a fresh guest profile. Use fictional data only. Eligible hosted chat messages may go to Google for translation.
+
+For a Node host use Node 24, build command `node seed.js`, start command `node server.js`, HOST=0.0.0.0 and the platform PORT. Health check /health. Use the service origin in place of the loopback address for MCP. Do not use real credentials or rely on demo sessions surviving service restarts. The checked-in deployment template defaults to offline mode. Gemini is enabled separately on the hosted service.
 
 ## Run on Windows
 
@@ -53,19 +59,27 @@ The recorded offline run passed 40/40 sample scenarios under the included assert
 
 First responses comprised 5 previews, 12 recommendation lists, 16 explicit alternatives, 6 clarifying questions and 1 refusal. For scenario 5, Pune lacks an open paneer biryani match. The script explicitly selects an offered high-value alternative before checking the second confirmation. Scenario 6 names a missing restaurant. The tests also query the actual injected entries directly. Scenario 34 has no compatible dessert under ₹150 in Hyderabad. The refusal is checked against the available menu. See the report for individual outcomes.
 
-All 31 automated checks passed. All eight tools also passed a separate Streamable HTTP SDK client session using the MCP client bundled with Playwright. To reproduce with a separate SDK installation, install `@modelcontextprotocol/sdk@1` in a development environment and run `node tests/client.js`. The Playwright bundle variant uses `USE_PLAYWRIGHT_SDK=1` with the matching runtime modules on NODE_PATH. Neither package is required to run the server.
+All 34 local automated checks passed on 24 December 2026. All eight tools also passed a separate Streamable HTTP SDK client session using the MCP client bundled with Playwright. To reproduce with a separate SDK installation, install `@modelcontextprotocol/sdk@1` in a development environment and run `node tests/client.js`. The Playwright bundle variant uses `USE_PLAYWRIGHT_SDK=1` with the matching runtime modules on NODE_PATH. Neither package is required to run the server.
 
 See [QA.md](QA.md) for the additional checks, limitations and reproduction steps.
+
+## Hosted verification · 24 December 2026
+
+The same 40 sample cases ran against the public service with Gemini enabled, five independent profiles at a time. All 40 passed the project assertions. There were zero observed constraint violations, 2.28 mean tool calls and 906.35 ms mean cumulative chat latency per scenario. The free-tier configuration assumes $0 API cost. The app does not meter token usage or count model responses separately from fallbacks. The figures are self-tests, not hidden-test results.
+
+The remote SDK client exercised all eight tools, including preview, placement, tracking and cancellation. In an incognito browser, a Hindi request for masala dosa below INR 300 returned two INR 272 choices.
 
 ## Feature status and scope
 
 - Working locally: account creation, login, city and profile settings, filtered discovery, menus, bag controls, chat, tool trace, checkout, simulated tracking, cancellation, order history, preference reuse, MCP, evaluation and reports.
 - The local agent uses a small TF-IDF intent model, food vocabulary, conversation state and explicitly programmed actions. It understands some Hinglish and English phrasing. It is not a general conversational LLM. Try “kuch teekha 300 ke andar”. Complex requests may need rephrasing. In a multi-item bag, name the dish to swap. Genie asks for clarification if the target is ambiguous.
 - Browser speech requires a local recognition engine and an installed voice. The microphone path was not tested. The app does not switch to cloud speech. No weather or group ordering.
-- Gemini translation is optional, disabled by the launcher and untested. Only when explicitly enabled with ENABLE_GEMINI=1 and a server-side GEMINI_API_KEY does the text of a chat request leave the device for translation. The model cannot directly commit an order. Never commit credentials. The example environment file documents names and contains no secret values.
+- The hosted app enables gemini-3.1-flash-lite. The Windows launcher keeps Gemini disabled. On timeout, missing quota or provider failure, local parsing continues. Only when explicitly enabled with ENABLE_GEMINI=1 and a server-side GEMINI_API_KEY does the text of a chat request leave the device for translation. The model cannot directly commit an order. Never commit credentials. The example environment file documents names and contains no secret values.
 - This is a simulation. Use made-up profile details. No real payments or deliveries. The demo uses temporary SQLite storage on free hosting.
 
 ## AI usage log
+
+24 December 2026 — Codex updated spelling and city handling after a failed biriyani search, added allergy acknowledgement and cheaper-dish checks, configured the deployment, ran the remote tests and documented the results. Gemini helps translate food requests. The backend owns menu filters, prices, confirmation and order state.
 
 On 23 December 2026 ChatGPT Codex generated the architecture, implementation, UI illustration, local evaluation assertions, test harness and documentation. Codex inspected the supplied catalogue, ran the checks and revised the implementation after testing. The project owner still needs to review the code for the walkthrough. The GitHub upload is a source snapshot. Codex also added follow-up ranking, selection, context and allergy tests. The adapter fallback test simulates a quota error and does not call Gemini.
 

@@ -3,6 +3,7 @@
 ```mermaid
 flowchart TD
   UI[Browser] -->|POST /api/chat| Agent[Intent model and dialogue state]
+  Agent -. optional food translation .-> Gemini[Gemini API]
   UI -->|REST| Service[Commerce functions]
   Agent -->|tools/call| MCP[MCP dispatcher]
   External[External client] -->|POST /mcp| MCP
@@ -32,7 +33,7 @@ Orders derive PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED from c
 
 ## Trade-offs
 
-Node.js 24 and built-in SQLite avoid a separate service, third-party runtime installs and external keys. One process serialises each synchronous user-state update after any optional language request. This is a local prototype. Multi-instance hosting would need transactional shared storage, concurrency control, stronger network rate limits, a managed secret store, HTTPS, and a retention policy for guest profiles. Variable language remains a limitation of the offline model. The evaluator reports observed behaviour for the supplied examples only.
+Node.js 24 and built-in SQLite avoid a separate service, third-party runtime installs and external keys. One process serialises each synchronous user-state update after any optional language request. The hosted prototype runs a single instance with temporary SQLite storage. Gemini receives eligible chat text only, with a six-second timeout. The agent parses returned text as additional search terms. The model has no direct tool access. Multi-instance hosting would need transactional shared storage, concurrency control, stronger network rate limits, a managed secret store, HTTPS, and a retention policy for guest profiles. Variable language remains a limitation of the offline model. The evaluator reports observed behaviour for the supplied examples only.
 
 ## Example failure and fix
 
